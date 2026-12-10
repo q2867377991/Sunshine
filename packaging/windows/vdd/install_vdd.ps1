@@ -47,6 +47,7 @@ function Test-DriverInstalled {
 
 function Set-VirtualDisplayCount {
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [OutputType([bool])]
     param()
 
     if (-not $PSCmdlet.ShouldProcess('Virtual Display Driver', 'Set display count to 1')) {

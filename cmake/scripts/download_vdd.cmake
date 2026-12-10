@@ -11,32 +11,32 @@ file(MAKE_DIRECTORY "${VDD_BUNDLE_DIR}/driver")
 #
 # @brief Download and extract a pinned archive when it is not already cached.
 #
-# @param NAME Human-readable package name used in errors.
-# @param URL Download URL.
-# @param EXPECTED_SHA256 Expected SHA-256 digest.
-# @param ARCHIVE_PATH Cached archive path.
-# @param EXTRACT_DIR Directory receiving the extracted files.
+# @param name Human-readable package name used in errors.
+# @param url Download URL.
+# @param expected_sha256 Expected SHA-256 digest.
+# @param archive_path Cached archive path.
+# @param extract_dir Directory receiving the extracted files.
 #
-function(download_and_extract NAME URL EXPECTED_SHA256 ARCHIVE_PATH EXTRACT_DIR)
-    if(NOT EXISTS "${ARCHIVE_PATH}")
-        file(DOWNLOAD "${URL}" "${ARCHIVE_PATH}"
-                EXPECTED_HASH "SHA256=${EXPECTED_SHA256}"
+function(download_and_extract name url expected_sha256 archive_path extract_dir)
+    if(NOT EXISTS "${archive_path}")
+        file(DOWNLOAD "${url}" "${archive_path}"
+                EXPECTED_HASH "SHA256=${expected_sha256}"
                 TLS_VERIFY ON
                 STATUS download_status)
         list(GET download_status 0 download_code)
         list(GET download_status 1 download_message)
         if(NOT download_code EQUAL 0)
-            message(FATAL_ERROR "Failed to download ${NAME}: ${download_message}")
+            message(FATAL_ERROR "Failed to download ${name}: ${download_message}")
         endif()
     endif()
 
-    file(MAKE_DIRECTORY "${EXTRACT_DIR}")
+    file(MAKE_DIRECTORY "${extract_dir}")
     execute_process(
-            COMMAND "${CMAKE_COMMAND}" -E tar xf "${ARCHIVE_PATH}"
-            WORKING_DIRECTORY "${EXTRACT_DIR}"
+            COMMAND "${CMAKE_COMMAND}" -E tar xf "${archive_path}"
+            WORKING_DIRECTORY "${extract_dir}"
             RESULT_VARIABLE extract_result)
     if(NOT extract_result EQUAL 0)
-        message(FATAL_ERROR "Failed to extract ${NAME}.")
+        message(FATAL_ERROR "Failed to extract ${name}.")
     endif()
 endfunction()
 
