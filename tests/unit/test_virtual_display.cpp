@@ -47,7 +47,7 @@ TEST(VirtualDisplayTest, DetectsVddEdidProductCode) {
 TEST(VirtualDisplayTest, DetectsVddNames) {
   EXPECT_TRUE(virtual_display::is_virtual_device(make_device("VDD by MTT")));
   EXPECT_TRUE(virtual_display::is_virtual_device(make_device("Virtual Display Driver")));
-  EXPECT_TRUE(virtual_display::is_virtual_device(make_device("MikeTheTech virtual monitor")));
+  EXPECT_TRUE(virtual_display::is_virtual_device(make_device("MttVDD virtual monitor")));
 }
 
 TEST(VirtualDisplayTest, IgnoresPhysicalDisplays) {
