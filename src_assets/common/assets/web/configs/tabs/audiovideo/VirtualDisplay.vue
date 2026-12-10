@@ -10,7 +10,10 @@ const props = defineProps({
 })
 
 const config = ref(props.config)
-const enabled = computed(() => config.value.virtual_display === 'enabled' || config.value.virtual_display === true || config.value.virtual_display === 1)
+const enabled = computed(() => {
+  const value = config.value.virtual_display
+  return value === true || value === 1 || ['enabled', 'enable', 'true', '1', 'yes', 'on'].includes(String(value).toLowerCase())
+})
 const status = ref(null)
 const busy = ref(false)
 const message = ref('')
