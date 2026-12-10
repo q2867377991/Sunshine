@@ -9,7 +9,9 @@ if(NOT SUNSHINE_BUNDLE_VDD)
 endif()
 
 set(VDD_VERSION "26.12.3")
-set(VDD_URL "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/${VDD_VERSION}/VirtualDisplayDriver-x64.Driver.Only.zip")
+string(CONCAT VDD_URL
+        "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/"
+        "${VDD_VERSION}/VirtualDisplayDriver-x64.Driver.Only.zip")
 set(VDD_SHA256 "9238068C6288E05445381E7BFB111D71E1A554D44F5F9293D5156D181C83C066")
 
 set(NEFCON_VERSION "1.17.40")
