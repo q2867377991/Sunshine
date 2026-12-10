@@ -450,6 +450,11 @@ namespace virtual_display {
       status.message = message.empty() ? first_line : message;
       if (status.success || status.failed) {
         installer_running.store(false);
+
+        // Report the result once so the Web UI falls back to the regular driver
+        // status on the next request instead of showing the old message forever.
+        std::error_code remove_error;
+        std::filesystem::remove(result_path, remove_error);
       }
     }
 
