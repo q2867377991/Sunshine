@@ -9,13 +9,18 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <cwchar>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <iterator>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 // platform includes
@@ -57,6 +62,111 @@ namespace virtual_display {
      */
     bool contains_marker(const std::string &haystack, const std::string_view needle) {
       return haystack.find(needle) != std::string::npos;
+    }
+
+    /**
+     * @brief Collect the contents of every element with a given tag pair.
+     * @param text Document to search.
+     * @param open_tag Opening tag including angle brackets.
+     * @param close_tag Closing tag including angle brackets.
+     * @return Raw contents of each matching element, in document order.
+     */
+    std::vector<std::string_view> element_blocks(const std::string_view text, const std::string_view open_tag, const std::string_view close_tag) {
+      std::vector<std::string_view> blocks;
+      std::size_t position {0};
+      while (true) {
+        const auto opening {text.find(open_tag, position)};
+        if (opening == std::string_view::npos) {
+          break;
+        }
+
+        const auto content_start {opening + open_tag.size()};
+        const auto closing {text.find(close_tag, content_start)};
+        if (closing == std::string_view::npos) {
+          break;
+        }
+
+        blocks.emplace_back(text.substr(content_start, closing - content_start));
+        position = closing + close_tag.size();
+      }
+
+      return blocks;
+    }
+
+    /**
+     * @brief Parse a trimmed non-negative integer.
+     * @param text Text to parse.
+     * @return Parsed value, or no value when the text is not a plain integer.
+     */
+    std::optional<unsigned int> parse_unsigned(std::string_view text) {
+      while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front()))) {
+        text.remove_prefix(1);
+      }
+      while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) {
+        text.remove_suffix(1);
+      }
+
+      if (text.empty()) {
+        return std::nullopt;
+      }
+
+      unsigned int value {0};
+      const auto [end, error] {std::from_chars(text.data(), text.data() + text.size(), value)};
+      if (error != std::errc {} || end != text.data() + text.size()) {
+        return std::nullopt;
+      }
+
+      return value;
+    }
+
+    /**
+     * @brief Read every integer value of a repeated element.
+     * @param text Document to search.
+     * @param tag Element name without angle brackets.
+     * @return Parsed values, ignoring elements that are not plain integers.
+     */
+    std::vector<unsigned int> element_numbers(const std::string_view text, const std::string_view tag) {
+      const std::string open_tag {std::format("<{}>", tag)};
+      const std::string close_tag {std::format("</{}>", tag)};
+
+      std::vector<unsigned int> values;
+      for (const auto block : element_blocks(text, open_tag, close_tag)) {
+        if (const auto value {parse_unsigned(block)}; value) {
+          values.emplace_back(*value);
+        }
+      }
+
+      return values;
+    }
+
+    /**
+     * @brief Sort and remove duplicate refresh rates.
+     * @param rates Rates to normalize.
+     * @return Normalized rates.
+     */
+    std::vector<unsigned int> unique_rates(std::vector<unsigned int> rates) {
+      std::sort(rates.begin(), rates.end());
+      rates.erase(std::unique(rates.begin(), rates.end()), rates.end());
+      return rates;
+    }
+
+    /**
+     * @brief Read a Virtual Display Driver settings file.
+     * @param settings_file File to read.
+     * @return File contents, or no value when the file does not exist or cannot be read.
+     */
+    std::optional<std::string> read_settings_file(const std::filesystem::path &settings_file) {
+      std::error_code exists_error;
+      if (settings_file.empty() || !std::filesystem::exists(settings_file, exists_error)) {
+        return std::nullopt;
+      }
+
+      std::ifstream input {settings_file};
+      if (!input) {
+        return std::nullopt;
+      }
+
+      return std::string {std::istreambuf_iterator<char> {input}, std::istreambuf_iterator<char> {}};
     }
 
 #ifdef _WIN32
@@ -166,6 +276,84 @@ namespace virtual_display {
 #else
     return false;
 #endif
+  }
+
+  std::filesystem::path settings_path() {
+#ifdef _WIN32
+    // The driver reads its configuration from a fixed directory that is not configurable.
+    return std::filesystem::path {L"C:\\VirtualDisplayDriver\\vdd_settings.xml"};
+#else
+    return {};
+#endif
+  }
+
+  bool parse_settings(const std::string_view xml, std::vector<display_mode_t> &modes) {
+    modes.clear();
+
+    std::vector<unsigned int> global_rates;
+    for (const auto global : element_blocks(xml, "<global>", "</global>")) {
+      const auto rates {element_numbers(global, "g_refresh_rate")};
+      global_rates.insert(global_rates.end(), rates.begin(), rates.end());
+    }
+    global_rates = unique_rates(std::move(global_rates));
+
+    for (const auto block : element_blocks(xml, "<resolution>", "</resolution>")) {
+      const auto widths {element_numbers(block, "width")};
+      const auto heights {element_numbers(block, "height")};
+      if (widths.empty() || heights.empty()) {
+        continue;
+      }
+
+      // The driver adds the per-resolution refresh rate and then repeats every
+      // resolution for each global refresh rate, so mirror that behaviour here.
+      auto rates {element_numbers(block, "refresh_rate")};
+      rates.insert(rates.end(), global_rates.begin(), global_rates.end());
+      rates = unique_rates(std::move(rates));
+
+      for (const auto rate : rates) {
+        if (widths.front() > 0 && heights.front() > 0 && rate > 0) {
+          modes.push_back(display_mode_t {widths.front(), heights.front(), rate});
+        }
+      }
+    }
+
+    return !modes.empty();
+  }
+
+  std::optional<bool> mode_available_in_file(const std::filesystem::path &settings_file, const unsigned int width, const unsigned int height, const unsigned int refresh_rate) {
+    const auto xml {read_settings_file(settings_file)};
+    if (!xml) {
+      return std::nullopt;
+    }
+
+    std::vector<display_mode_t> modes;
+    parse_settings(*xml, modes);
+
+    return std::any_of(modes.begin(), modes.end(), [width, height, refresh_rate](const display_mode_t &mode) {
+      return mode.width == width && mode.height == height && mode.refresh_rate == refresh_rate;
+    });
+  }
+
+  std::optional<bool> mode_available(const unsigned int width, const unsigned int height, const unsigned int refresh_rate) {
+#ifdef _WIN32
+    return mode_available_in_file(settings_path(), width, height, refresh_rate);
+#else
+    static_cast<void>(width);
+    static_cast<void>(height);
+    static_cast<void>(refresh_rate);
+    return std::nullopt;
+#endif
+  }
+
+  std::vector<display_mode_t> installed_modes() {
+    const auto xml {read_settings_file(settings_path())};
+    if (!xml) {
+      return {};
+    }
+
+    std::vector<display_mode_t> modes;
+    parse_settings(*xml, modes);
+    return modes;
   }
 
   bool driver_installed() {

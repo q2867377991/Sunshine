@@ -123,11 +123,36 @@ onUnmounted(stopPolling)
         </div>
 
         <div v-else-if="status.driver_installed && status.available" class="alert alert-success">
-          {{ $t('config.virtual_display_installed') }}
+          <div>{{ $t('config.virtual_display_installed') }}</div>
+          <div v-if="status.resolutions && status.resolutions.length" class="form-text">
+            {{ $t('config.virtual_display_configured_resolutions') }}: {{ status.resolutions.join(', ') }}
+          </div>
+          <div v-if="status.refresh_rates && status.refresh_rates.length" class="form-text">
+            {{ $t('config.virtual_display_configured_rates') }}: {{ status.refresh_rates.join(', ') }}
+          </div>
+          <button
+            v-if="status.bundled"
+            type="button"
+            class="btn btn-secondary btn-sm mt-2"
+            :disabled="busy"
+            @click="installDriver"
+          >
+            {{ busy ? $t('config.virtual_display_installing') : $t('config.virtual_display_apply_modes') }}
+          </button>
+          <div class="form-text">{{ $t('config.virtual_display_apply_modes_desc') }}</div>
         </div>
 
         <div v-else-if="status.driver_installed" class="alert alert-warning">
-          {{ $t('config.virtual_display_installed_no_display') }}
+          <div>{{ $t('config.virtual_display_installed_no_display') }}</div>
+          <button
+            v-if="status.bundled"
+            type="button"
+            class="btn btn-secondary btn-sm mt-2"
+            :disabled="busy"
+            @click="installDriver"
+          >
+            {{ busy ? $t('config.virtual_display_installing') : $t('config.virtual_display_show_display') }}
+          </button>
         </div>
 
         <div v-else class="alert alert-secondary">

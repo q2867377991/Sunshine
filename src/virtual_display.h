@@ -5,15 +5,26 @@
 #pragma once
 
 // standard includes
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace display_device {
   struct EnumeratedDevice;
 }  // namespace display_device
 
 namespace virtual_display {
+  /**
+   * @brief A display mode advertised by the Virtual Display Driver.
+   */
+  struct display_mode_t {
+    unsigned int width {0};  ///< Horizontal resolution in pixels.
+    unsigned int height {0};  ///< Vertical resolution in pixels.
+    unsigned int refresh_rate {0};  ///< Refresh rate in Hz.
+  };
+
   /**
    * @brief Status of the optional bundled driver installer.
    */
@@ -54,6 +65,56 @@ namespace virtual_display {
    * @return True when the driver, nefcon and installer script are available.
    */
   [[nodiscard]] bool bundle_available();
+
+  /**
+   * @brief Get the location of the active Virtual Display Driver settings file.
+   *
+   * The driver always reads `vdd_settings.xml` from a fixed directory, so this
+   * path is used both to validate client-requested modes and by the installer.
+   *
+   * @return Settings file path, or an empty path when the platform has no such file.
+   */
+  [[nodiscard]] std::filesystem::path settings_path();
+
+  /**
+   * @brief Parse the display modes advertised by a Virtual Display Driver settings document.
+   *
+   * Modes are collected from the per-resolution refresh rates and from the global
+   * refresh rate list, mirroring how the driver builds its own mode list.
+   *
+   * @param xml Settings document contents.
+   * @param modes Receives every mode found in the document. Cleared first.
+   * @return True when at least one usable mode was found.
+   */
+  [[nodiscard]] bool parse_settings(std::string_view xml, std::vector<display_mode_t> &modes);
+
+  /**
+   * @brief Check whether a settings file advertises a specific display mode.
+   *
+   * @param settings_file Settings document to inspect.
+   * @param width Requested horizontal resolution in pixels.
+   * @param height Requested vertical resolution in pixels.
+   * @param refresh_rate Requested refresh rate in Hz.
+   * @return True or false when the file could be read, no value when it is missing or unreadable.
+   */
+  [[nodiscard]] std::optional<bool> mode_available_in_file(const std::filesystem::path &settings_file, unsigned int width, unsigned int height, unsigned int refresh_rate);
+
+  /**
+   * @brief Check whether the installed driver advertises a specific display mode.
+   *
+   * @param width Requested horizontal resolution in pixels.
+   * @param height Requested vertical resolution in pixels.
+   * @param refresh_rate Requested refresh rate in Hz.
+   * @return True or false when the settings file could be read, no value when it is unavailable.
+   */
+  [[nodiscard]] std::optional<bool> mode_available(unsigned int width, unsigned int height, unsigned int refresh_rate);
+
+  /**
+   * @brief Read the display modes advertised by the installed driver.
+   *
+   * @return Parsed modes, or an empty list when the settings file is unavailable.
+   */
+  [[nodiscard]] std::vector<display_mode_t> installed_modes();
 
   /**
    * @brief Check whether the Virtual Display Driver device is installed.

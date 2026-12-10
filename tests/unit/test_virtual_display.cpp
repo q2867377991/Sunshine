@@ -9,8 +9,10 @@
 // standard includes
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 // local includes
 #include <src/config.h>
@@ -39,6 +41,25 @@ namespace {
     }
 
     return device;
+  }
+
+  /**
+   * @brief Check whether a parsed mode list contains an exact mode.
+   *
+   * @param modes Parsed mode list.
+   * @param width Horizontal resolution.
+   * @param height Vertical resolution.
+   * @param refresh_rate Refresh rate in Hz.
+   * @return True when the mode is present.
+   */
+  bool has_mode(const std::vector<virtual_display::display_mode_t> &modes, unsigned int width, unsigned int height, unsigned int refresh_rate) {
+    for (const auto &mode : modes) {
+      if (mode.width == width && mode.height == height && mode.refresh_rate == refresh_rate) {
+        return true;
+      }
+    }
+
+    return false;
   }
 }  // namespace
 
@@ -130,4 +151,104 @@ TEST(VirtualDisplayTest, ParsesVirtualDisplayConfiguration) {
   config::stream.file_apps = previous_apps_file;
   config::modified_config_settings.clear();
   std::filesystem::remove(temporary_apps);
+}
+
+TEST(VirtualDisplaySettingsTest, ParsesPerResolutionAndGlobalRefreshRates) {
+  const std::string xml {R"(<?xml version="1.0" encoding="UTF-8"?>
+<vdd_settings>
+  <global>
+    <g_refresh_rate>60</g_refresh_rate>
+    <g_refresh_rate>120</g_refresh_rate>
+  </global>
+  <resolutions>
+    <resolution>
+      <width>3200</width>
+      <height>1440</height>
+      <refresh_rate>60</refresh_rate>
+    </resolution>
+  </resolutions>
+</vdd_settings>)"};
+
+  std::vector<virtual_display::display_mode_t> modes;
+  ASSERT_TRUE(virtual_display::parse_settings(xml, modes));
+
+  EXPECT_EQ(modes.size(), 2u);
+  EXPECT_TRUE(has_mode(modes, 3200, 1440, 60));
+  EXPECT_TRUE(has_mode(modes, 3200, 1440, 120));
+  EXPECT_FALSE(has_mode(modes, 3200, 1440, 90));
+}
+
+TEST(VirtualDisplaySettingsTest, ParsesMultipleResolutions) {
+  const std::string xml {R"(<vdd_settings>
+  <global><g_refresh_rate>90</g_refresh_rate></global>
+  <resolutions>
+    <resolution><width>1920</width><height>1080</height><refresh_rate>60</refresh_rate></resolution>
+    <resolution><width>2560</width><height>1440</height><refresh_rate>144</refresh_rate></resolution>
+  </resolutions>
+</vdd_settings>)"};
+
+  std::vector<virtual_display::display_mode_t> modes;
+  ASSERT_TRUE(virtual_display::parse_settings(xml, modes));
+
+  EXPECT_TRUE(has_mode(modes, 1920, 1080, 60));
+  EXPECT_TRUE(has_mode(modes, 1920, 1080, 90));
+  EXPECT_TRUE(has_mode(modes, 2560, 1440, 144));
+  EXPECT_TRUE(has_mode(modes, 2560, 1440, 90));
+  EXPECT_FALSE(has_mode(modes, 2560, 1440, 60));
+}
+
+TEST(VirtualDisplaySettingsTest, IgnoresIncompleteResolutions) {
+  const std::string xml {R"(<vdd_settings>
+  <resolutions>
+    <resolution><width>1920</width></resolution>
+    <resolution><height>1080</height></resolution>
+    <resolution><width>2560</width><height>1440</height><refresh_rate>120</refresh_rate></resolution>
+  </resolutions>
+</vdd_settings>)"};
+
+  std::vector<virtual_display::display_mode_t> modes;
+  ASSERT_TRUE(virtual_display::parse_settings(xml, modes));
+
+  EXPECT_EQ(modes.size(), 1u);
+  EXPECT_TRUE(has_mode(modes, 2560, 1440, 120));
+}
+
+TEST(VirtualDisplaySettingsTest, RejectsDocumentsWithoutModes) {
+  std::vector<virtual_display::display_mode_t> modes;
+  EXPECT_FALSE(virtual_display::parse_settings("<vdd_settings></vdd_settings>", modes));
+  EXPECT_TRUE(modes.empty());
+
+  EXPECT_FALSE(virtual_display::parse_settings("", modes));
+  EXPECT_TRUE(modes.empty());
+}
+
+TEST(VirtualDisplaySettingsTest, ChecksModesInSettingsFile) {
+  const auto settings_file = std::filesystem::temp_directory_path() / "sunshine_test_vdd_settings.xml";
+
+  {
+    std::ofstream output {settings_file};
+    output << R"(<vdd_settings>
+  <global><g_refresh_rate>120</g_refresh_rate></global>
+  <resolutions>
+    <resolution><width>3200</width><height>1440</height><refresh_rate>120</refresh_rate></resolution>
+  </resolutions>
+</vdd_settings>)";
+  }
+
+  const auto available = virtual_display::mode_available_in_file(settings_file, 3200, 1440, 120);
+  ASSERT_TRUE(available.has_value());
+  EXPECT_TRUE(*available);
+
+  const auto missing_rate = virtual_display::mode_available_in_file(settings_file, 3200, 1440, 90);
+  ASSERT_TRUE(missing_rate.has_value());
+  EXPECT_FALSE(*missing_rate);
+
+  const auto missing_resolution = virtual_display::mode_available_in_file(settings_file, 1920, 1080, 120);
+  ASSERT_TRUE(missing_resolution.has_value());
+  EXPECT_FALSE(*missing_resolution);
+
+  std::filesystem::remove(settings_file);
+
+  EXPECT_FALSE(virtual_display::mode_available_in_file(settings_file, 3200, 1440, 120).has_value());
+  EXPECT_FALSE(virtual_display::mode_available_in_file({}, 3200, 1440, 120).has_value());
 }

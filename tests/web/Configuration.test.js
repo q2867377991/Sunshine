@@ -149,6 +149,37 @@ describe('virtual display configuration', () => {
     vi.unstubAllGlobals()
     wrapper.unmount()
   })
+
+  it('lists the configured modes and offers to re-apply them when installed', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        bundled: true,
+        driver_installed: true,
+        available: true,
+        resolutions: ['1920x1080', '3200x1440'],
+        refresh_rates: [60, 120],
+      }),
+    })))
+
+    const config = structuredClone(configTabs.find(tab => tab.id === 'av').options)
+    config.virtual_display = 'enabled'
+    const wrapper = mount(VirtualDisplay, {
+      props: { platform: 'windows', config },
+      global: {
+        ...globalOptions,
+        stubs: { ...globalOptions.stubs, Checkbox: false },
+      },
+    })
+
+    await flushPromises()
+    expect(wrapper.text()).toContain('3200x1440')
+    expect(wrapper.text()).toContain('config.virtual_display_configured_rates')
+    expect(wrapper.find('button').exists()).toBe(true)
+
+    vi.unstubAllGlobals()
+    wrapper.unmount()
+  })
 })
 
 describe('network configuration', () => {

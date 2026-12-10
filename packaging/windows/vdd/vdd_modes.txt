@@ -1,0 +1,25 @@
+# Extra virtual display modes merged into C:\VirtualDisplayDriver\vdd_settings.xml
+# by the bundled installer. Lines use the WIDTHxHEIGHT format; everything after
+# a '#' is ignored. Each mode is repeated for every refresh rate in the global
+# list (30, 60, 90, 120, 144, 165 and 240 Hz).
+#
+# Moonlight only requests modes that the virtual display advertises, so keep the
+# resolutions that your clients offer here. Existing user entries are preserved;
+# modes that are already configured are not duplicated.
+
+1280x720
+1280x800
+1366x768
+1600x900
+1680x1050
+1920x1080
+1920x1200
+2048x1152
+2560x1080
+2560x1440
+2560x1600
+2880x1620
+3200x1440
+3440x1440
+3840x1600
+3840x2160

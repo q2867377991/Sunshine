@@ -1091,6 +1091,16 @@ namespace display_device {
         BOOST_LOG(warning) << "Client did not provide a valid refresh rate for the virtual display. Keeping the current display mode.";
       }
 
+      if (session.width > 0 && session.height > 0 && session.fps > 0) {
+        const auto requested_mode {virtual_display::mode_available(static_cast<unsigned int>(session.width), static_cast<unsigned int>(session.height), static_cast<unsigned int>(session.fps))};
+        if (requested_mode.has_value() && !*requested_mode) {
+          BOOST_LOG(warning) << "The Virtual Display Driver does not advertise " << session.width << 'x' << session.height << '@' << session.fps
+                             << " Hz, so Windows cannot switch to it and will keep the previous mode. Add the resolution to "
+                             << virtual_display::settings_path().string()
+                             << " and restart the virtual display, or reinstall the bundled driver from the Web UI to apply the bundled mode list.";
+        }
+      }
+
 #ifndef __APPLE__
       config.m_hdr_state = parse_hdr_option(video_config, session);
 #endif

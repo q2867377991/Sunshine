@@ -2065,12 +2065,31 @@ namespace confighttp {
     const auto device_id = virtual_display::find_device_id(config::video.virtual_display_device);
     const auto install = virtual_display::install_status();
 
+    std::vector<std::pair<unsigned int, unsigned int>> resolutions;
+    std::vector<unsigned int> refresh_rates;
+    for (const auto &mode : virtual_display::installed_modes()) {
+      resolutions.emplace_back(mode.width, mode.height);
+      refresh_rates.emplace_back(mode.refresh_rate);
+    }
+    std::sort(resolutions.begin(), resolutions.end());
+    resolutions.erase(std::unique(resolutions.begin(), resolutions.end()), resolutions.end());
+    std::sort(refresh_rates.begin(), refresh_rates.end());
+    refresh_rates.erase(std::unique(refresh_rates.begin(), refresh_rates.end()), refresh_rates.end());
+
+    nlohmann::json output_resolutions = nlohmann::json::array();
+    for (const auto &[width, height] : resolutions) {
+      output_resolutions.push_back(std::format("{}x{}", width, height));
+    }
+
     nlohmann::json output_tree;
     output_tree["status"] = true;
     output_tree["bundled"] = virtual_display::bundle_available();
     output_tree["driver_installed"] = virtual_display::driver_installed();
     output_tree["available"] = device_id.has_value();
     output_tree["device_id"] = device_id.value_or("");
+    output_tree["settings_file"] = virtual_display::settings_path().string();
+    output_tree["resolutions"] = output_resolutions;
+    output_tree["refresh_rates"] = refresh_rates;
     output_tree["install_running"] = install.running;
     output_tree["install_success"] = install.success;
     output_tree["install_failed"] = install.failed;
@@ -2104,15 +2123,8 @@ namespace confighttp {
       return;
     }
 
-    const auto device_id = virtual_display::find_device_id(config::video.virtual_display_device);
-    if (virtual_display::driver_installed() && device_id) {
-      nlohmann::json output_tree;
-      output_tree["status"] = true;
-      output_tree["message"] = "The Virtual Display Driver is already installed.";
-      send_response(response, output_tree);
-      return;
-    }
-
+    // Re-running the installer is the supported way to apply the bundled mode
+    // list and driver updates to an existing installation.
     std::string error;
     if (!virtual_display::start_installer(error)) {
       bad_request(response, error);
