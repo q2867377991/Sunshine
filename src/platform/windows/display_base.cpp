@@ -20,8 +20,6 @@
 #include <MinHook.h>
 
 // local includes
-#include "virtual_display.h"
-
 #include "utf_utils.h"
 
 // Including Boost.Process before Windows.h prevents the definition of NTSTATUS, so we must define it ourselves.
@@ -52,6 +50,7 @@ using D3DKMT_GPU_PREFERENCE_QUERY_STATE = _D3DKMT_GPU_PREFERENCE_QUERY_STATE;  /
 #include "src/logging.h"
 #include "src/platform/common.h"
 #include "src/video.h"
+#include "src/virtual_display.h"
 
 namespace platf {
   using namespace std::literals;
