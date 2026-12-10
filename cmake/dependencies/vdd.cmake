@@ -3,6 +3,11 @@ if(NOT WIN32)
     return()
 endif()
 
+if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|x86_64)$")
+    message(STATUS "Virtual Display Driver bundling is only available for x64.")
+    return()
+endif()
+
 option(SUNSHINE_BUNDLE_VDD "Bundle the Virtual Display Driver for the Web UI installer" ON)
 if(NOT SUNSHINE_BUNDLE_VDD)
     return()
