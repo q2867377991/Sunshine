@@ -1,25 +1,14 @@
 # Extra virtual display modes merged into C:\VirtualDisplayDriver\vdd_settings.xml
 # by the bundled installer. Lines use the WIDTHxHEIGHT format; everything after
-# a '#' is ignored. Each mode is repeated for every refresh rate in the global
-# list (30, 60, 90, 120, 144, 165 and 240 Hz).
+# a '#' is ignored. Every mode is repeated for every global refresh rate.
 #
-# Moonlight only requests modes that the virtual display advertises, so keep the
-# resolutions that your clients offer here. Existing user entries are preserved;
-# modes that are already configured are not duplicated.
+# Keep this list small. The Virtual Display Driver creates one mode per
+# resolution for each global refresh rate, and IDDCx refuses to create the
+# monitor when the list is too large. The stock 3 resolutions plus 3200x1440
+# (28 modes with the stock 6 refresh rates) is verified to work, while 128 modes
+# fails with "Could not report the virtual monitor to Windows" and leaves
+# Sunshine with no virtual display (HTTP 503).
+#
+# The stock configuration already covers 1920x1080, 2560x1440 and 3840x2160.
 
-1280x720
-1280x800
-1366x768
-1600x900
-1680x1050
-1920x1080
-1920x1200
-2048x1152
-2560x1080
-2560x1440
-2560x1600
-2880x1620
 3200x1440
-3440x1440
-3840x1600
-3840x2160

@@ -19,7 +19,9 @@ $ErrorActionPreference = 'Stop'
 $logPath = "$ResultPath.log"
 
 # Refresh rates that should be available for every configured resolution.
-$RefreshRates = @(30, 60, 90, 120, 144, 165, 240)
+# Keep this list equal to the stock VDD configuration. Every added rate multiplies
+# the number of modes, and IDDCx rejects oversized monitor mode lists.
+$RefreshRates = @(60, 90, 120, 144, 165, 240)
 
 function Write-Result([bool]$ok, [string]$message) {
     $text = if ($ok) { "OK`n$message" } else { "FAIL`n$message" }
@@ -196,6 +198,17 @@ function Update-VddSettings {
     return $added
 }
 
+function Get-VddModeCount([string]$SettingsPath) {
+    $text = [IO.File]::ReadAllText($SettingsPath, [Text.Encoding]::UTF8)
+    $resolutions = [regex]::Matches($text, '(?s)<resolution>').Count
+    $globalRates = [regex]::Matches($text, '<g_refresh_rate>').Count
+    $explicitRates = [regex]::Matches($text, '<refresh_rate>').Count
+
+    # The driver adds one mode per resolution and global refresh rate, plus the
+    # explicitly listed refresh rate of every resolution.
+    return ($resolutions * $globalRates) + $explicitRates
+}
+
 function Set-VirtualDisplayCount {
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([bool])]
@@ -284,10 +297,10 @@ try {
         }
     } else {
         Write-Output 'The Virtual Display Driver is already installed.'
-        if ($addedModes.Count -gt 0) {
-            # New modes only take effect after the driver reloads its settings.
-            Restart-VddDevice | Out-Null
-        }
+        # The driver only reads vdd_settings.xml when the device starts. Always
+        # restart the device so the bundled mode list is applied, even when the
+        # settings file itself did not need any changes.
+        Restart-VddDevice | Out-Null
     }
 
     # Give the driver a moment to publish its control pipe, then enable one monitor.
@@ -302,6 +315,13 @@ try {
     $message = 'Virtual Display Driver installed.'
     if ($addedModes.Count -gt 0) {
         $message += " Added virtual display modes: $($addedModes -join ', ')."
+    }
+    if (Test-Path -LiteralPath $settingsDestination) {
+        $modeCount = Get-VddModeCount $settingsDestination
+        $message += " Total virtual display modes: $modeCount."
+        if ($modeCount -gt 64) {
+            $message += ' Windows may refuse to create the virtual monitor with this many modes; remove some resolutions from vdd_settings.xml.'
+        }
     }
 
     if ($enabled) {
