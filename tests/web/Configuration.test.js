@@ -1,5 +1,5 @@
-import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 
 import configTabs from '../../src_assets/common/assets/web/configs/config_tabs.json'
 import DisplayDeviceOptions from '../../src_assets/common/assets/web/configs/tabs/audiovideo/DisplayDeviceOptions.vue'
@@ -102,6 +102,11 @@ describe('configuration accessibility', () => {
 
 describe('virtual display configuration', () => {
   it('only shows the device id field when the virtual display is enabled', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ bundled: true, driver_installed: false, available: false }),
+    })))
+
     const config = structuredClone(configTabs.find(tab => tab.id === 'av').options)
     const wrapper = mount(VirtualDisplay, {
       props: { platform: 'windows', config },
@@ -111,11 +116,38 @@ describe('virtual display configuration', () => {
       },
     })
 
+    await flushPromises()
     expect(wrapper.find('#virtual_display_device').exists()).toBe(false)
 
     await wrapper.get('#virtual_display').setValue(true)
     expect(config.virtual_display).toBe('enabled')
     expect(wrapper.find('#virtual_display_device').exists()).toBe(true)
+
+    vi.unstubAllGlobals()
+    wrapper.unmount()
+  })
+
+  it('offers the bundled installer when the driver is missing', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ bundled: true, driver_installed: false, available: false }),
+    })))
+
+    const config = structuredClone(configTabs.find(tab => tab.id === 'av').options)
+    config.virtual_display = 'enabled'
+    const wrapper = mount(VirtualDisplay, {
+      props: { platform: 'windows', config },
+      global: {
+        ...globalOptions,
+        stubs: { ...globalOptions.stubs, Checkbox: false },
+      },
+    })
+
+    await flushPromises()
+    expect(wrapper.find('button').exists()).toBe(true)
+
+    vi.unstubAllGlobals()
+    wrapper.unmount()
   })
 })
 

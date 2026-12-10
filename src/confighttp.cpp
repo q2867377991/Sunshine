@@ -62,6 +62,7 @@
 #include "system_tray.h"
 #include "utility.h"
 #include "uuid.h"
+#include "virtual_display.h"
 
 using namespace std::literals;
 
@@ -2047,6 +2048,84 @@ namespace confighttp {
   }
 
   /**
+   * @brief Report the bundled virtual-display driver and installation status.
+   *
+   * @param response HTTP response used for authentication and status output.
+   * @param request HTTP request carrying the client identity.
+   *
+   * @api_examples{/api/virtual-display/status|:| GET|:| null}
+   */
+  void getVirtualDisplayStatus(const resp_https_t &response, const req_https_t &request) {
+    if (!authenticate(response, request)) {
+      return;
+    }
+
+    print_req(request);
+
+    const auto device_id = virtual_display::find_device_id(config::video.virtual_display_device);
+    const auto install = virtual_display::install_status();
+
+    nlohmann::json output_tree;
+    output_tree["status"] = true;
+    output_tree["bundled"] = virtual_display::bundle_available();
+    output_tree["driver_installed"] = virtual_display::driver_installed();
+    output_tree["available"] = device_id.has_value();
+    output_tree["device_id"] = device_id.value_or("");
+    output_tree["install_running"] = install.running;
+    output_tree["install_success"] = install.success;
+    output_tree["install_failed"] = install.failed;
+    output_tree["install_message"] = install.message;
+
+    send_response(response, output_tree);
+  }
+
+  /**
+   * @brief Start the elevated installer for the bundled Virtual Display Driver.
+   *
+   * @param response HTTP response used for authentication, CSRF, and status output.
+   * @param request HTTP request carrying the client identity and CSRF token.
+   *
+   * @api_examples{/api/virtual-display/install|:| POST|:| null}
+   */
+  void installVirtualDisplay(const resp_https_t &response, const req_https_t &request) {
+    if (!authenticate(response, request)) {
+      return;
+    }
+
+    std::string client_id = get_client_id(request);
+    if (!validate_csrf_token(response, request, client_id)) {
+      return;
+    }
+
+    print_req(request);
+
+    if (!virtual_display::bundle_available()) {
+      bad_request(response, "The bundled Virtual Display Driver package is not available.");
+      return;
+    }
+
+    const auto device_id = virtual_display::find_device_id(config::video.virtual_display_device);
+    if (virtual_display::driver_installed() && device_id) {
+      nlohmann::json output_tree;
+      output_tree["status"] = true;
+      output_tree["message"] = "The Virtual Display Driver is already installed.";
+      send_response(response, output_tree);
+      return;
+    }
+
+    std::string error;
+    if (!virtual_display::start_installer(error)) {
+      bad_request(response, error);
+      return;
+    }
+
+    nlohmann::json output_tree;
+    output_tree["status"] = true;
+    output_tree["message"] = "The driver installer has started. Approve the Windows administrator prompt.";
+    send_response(response, output_tree);
+  }
+
+  /**
    * @brief Authenticate a Web UI request and delete the saved XDG Portal restore token.
    * @details On platforms without XDG Portal capture, this operation succeeds without changing the filesystem.
    *
@@ -2600,6 +2679,8 @@ namespace confighttp {
     server.resource["^/api/logs$"]["GET"] = getLogs;
     server.resource["^/api/reset-display-device-persistence$"]["POST"] = resetDisplayDevicePersistence;
     server.resource["^/api/reset-portal-token$"]["POST"] = resetPortalToken;
+    server.resource["^/api/virtual-display/status$"]["GET"] = getVirtualDisplayStatus;
+    server.resource["^/api/virtual-display/install$"]["POST"] = installVirtualDisplay;
     server.resource["^/api/restart$"]["POST"] = restart;
     server.resource["^/api/permissions$"]["GET"] = getPermissions;
     server.resource["^/api/permissions/request$"]["POST"] = requestPermission;

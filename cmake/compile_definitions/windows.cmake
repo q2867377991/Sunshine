@@ -103,6 +103,7 @@ list(PREPEND PLATFORM_LIBRARIES
         minhook::minhook
         ntdll
         setupapi
+        shell32
         shlwapi
         synchronization.lib
         userenv

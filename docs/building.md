@@ -232,6 +232,9 @@ available through the normal toolchain prefix.
 
 To create a WiX installer, you also need to install [.NET](https://dotnet.microsoft.com/download).
 
+Windows builds download the optional Virtual Display Driver and nefcon packages at build time so the Web UI can
+install the driver. Disable this with `-DSUNSHINE_BUNDLE_VDD=OFF` when building without network access.
+
 To build the frontend, install native [Node.js](https://nodejs.org/en/download) for the target architecture. The
 MSYS2 Node.js package is not supported because its shared runtime cannot load the native binding required by Rolldown.
 

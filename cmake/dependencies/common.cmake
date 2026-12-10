@@ -116,6 +116,10 @@ include_directories(SYSTEM ${MINIUPNP_INCLUDE_DIRS})
 include("${CMAKE_MODULE_PATH}/dependencies/ffmpeg.cmake")
 include("${CMAKE_MODULE_PATH}/dependencies/nv_codec_headers.cmake")
 
+if(WIN32)
+    include("${CMAKE_MODULE_PATH}/dependencies/vdd.cmake")
+endif()
+
 # Opus
 if(TARGET PkgConfig::SUNSHINE_BUNDLED_OPUS)
     # Match the Opus version linked by the shared FFmpeg package.
