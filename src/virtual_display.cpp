@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <cstdint>
 #include <cwchar>
 #include <filesystem>
 #include <format>
@@ -18,6 +19,7 @@
 #include <vector>
 
 // platform includes
+// clang-format off
 #ifdef _WIN32
   #ifndef NOMINMAX
     #define NOMINMAX
@@ -26,6 +28,7 @@
   #include <setupapi.h>
   #include <shellapi.h>
 #endif
+// clang-format on
 
 // local includes
 #include "config.h"
@@ -59,7 +62,7 @@ namespace virtual_display {
 #ifdef _WIN32
     constexpr GUID display_class_guid {0x4d36e968, 0xe325, 0x11ce, {0xbf, 0xc1, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18}};  ///< GUID_DEVCLASS_DISPLAY.
     std::atomic_bool installer_running {false};  ///< True while the elevated installer process is expected to be running.
-    std::chrono::steady_clock::time_point installer_started_at {};  ///< Start time used to time out a hung installer.
+    std::atomic<std::int64_t> installer_started_at_ms {0};  ///< Start time used to time out a hung installer.
 
     /**
      * @brief Get the directory that contains the running Sunshine executable.
@@ -232,7 +235,7 @@ namespace virtual_display {
       CloseHandle(execute_info.hProcess);
     }
 
-    installer_started_at = std::chrono::steady_clock::now();
+    installer_started_at_ms.store(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
     installer_running.store(true);
     return true;
 #else
@@ -263,7 +266,8 @@ namespace virtual_display {
     }
 
     if (!status.success && !status.failed && installer_running.load()) {
-      if (std::chrono::steady_clock::now() - installer_started_at > std::chrono::minutes {5}) {
+      const auto started_at {std::chrono::steady_clock::time_point {std::chrono::milliseconds {installer_started_at_ms.load()}}};
+      if (std::chrono::steady_clock::now() - started_at > std::chrono::minutes {5}) {
         installer_running.store(false);
         status.failed = true;
         status.message = "The driver installer did not finish. Check the Windows administrator prompt and try again.";

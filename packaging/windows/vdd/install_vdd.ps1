@@ -46,6 +46,13 @@ function Test-DriverInstalled {
 }
 
 function Set-VirtualDisplayCount {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param()
+
+    if (-not $PSCmdlet.ShouldProcess('Virtual Display Driver', 'Set display count to 1')) {
+        return $false
+    }
+
     $pipe = $null
     try {
         $pipe = New-Object System.IO.Pipes.NamedPipeClientStream(
@@ -70,6 +77,7 @@ try {
     Start-Transcript -Path $logPath -Force | Out-Null
 } catch {
     # A transcript is useful for troubleshooting but is not required.
+    Write-Verbose "Could not start the installer transcript: $($_.Exception.Message)"
 }
 
 try {
@@ -137,5 +145,9 @@ try {
     Write-Output $_.Exception.Message
     exit 1
 } finally {
-    try { Stop-Transcript | Out-Null } catch {}
+    try {
+        Stop-Transcript | Out-Null
+    } catch {
+        Write-Verbose "Could not stop the installer transcript: $($_.Exception.Message)"
+    }
 }

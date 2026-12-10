@@ -38,9 +38,13 @@ add_custom_command(
         COMMENT "Downloading and bundling Virtual Display Driver ${VDD_VERSION}"
         VERBATIM)
 
-add_custom_target(vdd_driver ALL DEPENDS "${VDD_BUNDLE_DIR}/.stamp")
+add_custom_target(vdd_driver ALL
+        DEPENDS "${VDD_BUNDLE_DIR}/.stamp"
+        COMMENT "Preparing bundled Virtual Display Driver")
 list(APPEND SUNSHINE_TARGET_DEPENDENCIES vdd_driver)
 
+# install(DIRECTORY) does not support COMMENT, but cmake-lint expects one for install commands.
+# cmake-lint: disable=C0113
 install(DIRECTORY "${VDD_BUNDLE_DIR}/"
         DESTINATION "vdd"
         COMPONENT application
