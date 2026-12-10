@@ -7,6 +7,8 @@
 #include "../tests_common.h"
 
 // standard includes
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <utility>
 
@@ -110,6 +112,14 @@ TEST(VirtualDisplayTest, ParseConfigurationForcesVirtualDisplayMode) {
 
 TEST(VirtualDisplayTest, ParsesVirtualDisplayConfiguration) {
   const auto previous_video_config = config::video;
+  const auto previous_apps_file = config::stream.file_apps;
+  const auto temporary_apps = std::filesystem::temp_directory_path() / "sunshine_test_virtual_display_apps.json";
+
+  {
+    std::ofstream output {temporary_apps};
+    output << R"({"apps":[]})";
+  }
+  config::stream.file_apps = temporary_apps.string();
 
   config::apply_config_for_test("virtual_display = enabled\nvirtual_display_device = {configured-device}\n");
 
@@ -117,5 +127,7 @@ TEST(VirtualDisplayTest, ParsesVirtualDisplayConfiguration) {
   EXPECT_EQ(config::video.virtual_display_device, "{configured-device}");
 
   config::video = previous_video_config;
+  config::stream.file_apps = previous_apps_file;
   config::modified_config_settings.clear();
+  std::filesystem::remove(temporary_apps);
 }
