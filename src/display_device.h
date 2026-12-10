@@ -54,6 +54,29 @@ namespace display_device {
   [[nodiscard]] std::string map_output_name(const std::string &output_name);
 
   /**
+   * @brief Resolve the configured output, preferring the virtual display when enabled.
+   *
+   * @return Device ID to configure and capture.
+   *
+   * @examples
+   * const auto output_name = effective_output_name();
+   * @examples_end
+   */
+  [[nodiscard]] std::string effective_output_name();
+
+  /**
+   * @brief Wait until the configured virtual display becomes active and capturable.
+   *
+   * @param timeout Maximum time to wait.
+   * @return True when virtual display streaming is disabled or the display is ready.
+   *
+   * @examples
+   * const bool ready = wait_for_virtual_display(2s);
+   * @examples_end
+   */
+  [[nodiscard]] bool wait_for_virtual_display(std::chrono::milliseconds timeout);
+
+  /**
    * @brief Ask the platform to wake displays before detection or capture.
    * @param display_name Platform capture selector.
    * @param timeout Maximum time to wait for platform-specific wake detection.

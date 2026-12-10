@@ -1573,6 +1573,66 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     </tr>
 </table>
 
+### virtual_display
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Stream a virtual monitor instead of a physical display. The virtual monitor is activated as an extended display, configured to the resolution and refresh rate requested by the client, and captured for the session. The physical display remains the primary display. This can be used to extend the desktop to Moonlight as a second screen. If the virtual display is already active, make sure it is set to Extend rather than Duplicate in Windows display settings.<br>
+            Requires an installed and enabled <a href="https://github.com/VirtualDrivers/Virtual-Display-Driver">Virtual Display Driver</a> (VDD) monitor. When no virtual display is found, the stream is rejected with a clear error instead of silently capturing the primary display. Builds that bundle the driver offer an <strong>Install virtual display driver</strong> button in the Web UI.<br>
+            The VDD mode list must contain the resolution and refresh rate requested by the client. Add custom modes in the VDD settings if the stream reports that the virtual display did not become active.<br>
+            `adapter_name` is ignored while this is enabled so that the virtual display can be found on any render GPU. The display preparation option is forced to activate the virtual display, and resolution and refresh rate follow the client automatically. HDR still follows `dd_hdr_option`.<br>
+            @note{Applies to Windows only.}
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            disabled
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            virtual_display = enabled
+            @endcode</td>
+    </tr>
+    <tr>
+        <td rowspan="2">Choices</td>
+        <td>disabled</td>
+        <td>Capture the display selected by `output_name` or the default display.</td>
+    </tr>
+    <tr>
+        <td>enabled</td>
+        <td>Activate and capture a Virtual Display Driver monitor as a second screen.</td>
+    </tr>
+</table>
+
+### virtual_display_device
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Device id of the virtual display to use. Leave empty to detect the Virtual Display Driver automatically using its EDID and driver names. Set this when using a different virtual display driver or when multiple virtual displays are available. The device id is printed in the Sunshine log in the "Currently available devices" list.<br>
+            @note{Applies to Windows only.}
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            virtual_display_device = {de9bb7e2-186e-505b-9e93-f48793333810}
+            @endcode</td>
+    </tr>
+</table>
+
 ## Network
 
 ### upnp

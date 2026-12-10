@@ -1,3 +1,9 @@
 ©2018 Valve Corporation. Steam and the Steam logo are trademarks and/or
 registered trademarks of Valve Corporation in the U.S. and/or other countries. All
 rights reserved.
+
+This product optionally bundles the Virtual Display Driver
+(https://github.com/VirtualDrivers/Virtual-Display-Driver), copyright (c) 2024
+Virtual Display, and nefcon (https://github.com/nefarius/nefcon), copyright
+(c) 2022-2026 Nefarius Software Solutions e.U. Both are distributed under the MIT
+License. See packaging/windows/vdd for the full license texts.

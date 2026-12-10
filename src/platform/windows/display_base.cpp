@@ -498,7 +498,9 @@ namespace platf::dxgi {
       return -1;
     }
 
-    auto adapter_name = utf_utils::from_utf8(config::video.adapter_name);
+    // The virtual display can be rendered by a different GPU than the configured physical adapter.
+    const auto configured_adapter_name {config::video.virtual_display ? std::string {} : config::video.adapter_name};
+    auto adapter_name = utf_utils::from_utf8(configured_adapter_name);
     auto output_name = utf_utils::from_utf8(display_name);
 
     adapter_t::pointer adapter_p;

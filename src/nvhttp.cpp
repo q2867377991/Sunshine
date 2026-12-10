@@ -41,6 +41,7 @@
 #include "utility.h"
 #include "uuid.h"
 #include "video.h"
+#include "virtual_display.h"
 
 using namespace std::literals;
 
@@ -52,6 +53,24 @@ namespace nvhttp {
   namespace pt = boost::property_tree;
 
   crypto::cert_chain_t cert_chain;  ///< Enabled paired-client certificates accepted by Sunshine's GameStream HTTPS server.
+
+  /**
+   * @brief Check that a configured virtual display can be used for a new session.
+   * @return True when virtual display streaming is disabled or a virtual display is available.
+   */
+  bool virtual_display_ready() {
+    if (!config::video.virtual_display) {
+      return true;
+    }
+
+    if (virtual_display::find_device_id(config::video.virtual_display_device)) {
+      return true;
+    }
+
+    BOOST_LOG(error) << "Virtual display streaming is enabled, but no Virtual Display Driver monitor was found. "
+                        "Install the Virtual Display Driver, set at least one virtual display, or set virtual_display_device to a valid display device id.";
+    return false;
+  }
 
   /**
    * @brief Get the mutex protecting paired-client authorization state.
@@ -1430,10 +1449,26 @@ namespace nvhttp {
       // The display should be restored in case something fails as there are no other sessions.
       revert_display_configuration = true;
 
+      if (!virtual_display_ready()) {
+        tree.put("root.<xmlattr>.status_code", 503);
+        tree.put("root.<xmlattr>.status_message", "Virtual display is enabled, but no Virtual Display Driver monitor was found");
+        tree.put("root.gamesession", 0);
+
+        return;
+      }
+
       // We want to prepare display only if there are no active sessions at
       // the moment. This should be done before probing encoders as it could
       // change the active displays.
       display_device::configure_display(config::video, *launch_session);
+
+      if (!display_device::wait_for_virtual_display(2s)) {
+        tree.put("root.<xmlattr>.status_code", 503);
+        tree.put("root.<xmlattr>.status_message", "Virtual display did not become active");
+        tree.put("root.gamesession", 0);
+
+        return;
+      }
 
       // Probe encoders again before streaming to ensure our chosen
       // encoder matches the active GPU (which could have changed
@@ -1542,10 +1577,27 @@ namespace nvhttp {
     const auto launch_session = make_launch_session(host_audio, args);
 
     if (no_active_sessions) {
+      if (!virtual_display_ready()) {
+        tree.put("root.resume", 0);
+        tree.put("root.<xmlattr>.status_code", 503);
+        tree.put("root.<xmlattr>.status_message", "Virtual display is enabled, but no Virtual Display Driver monitor was found");
+
+        return;
+      }
+
       // We want to prepare display only if there are no active sessions at
       // the moment. This should be done before probing encoders as it could
       // change the active displays.
       display_device::configure_display(config::video, *launch_session);
+
+      if (!display_device::wait_for_virtual_display(2s)) {
+        display_device::revert_configuration();
+        tree.put("root.resume", 0);
+        tree.put("root.<xmlattr>.status_code", 503);
+        tree.put("root.<xmlattr>.status_message", "Virtual display did not become active");
+
+        return;
+      }
 
       // Probe encoders again before streaming to ensure our chosen
       // encoder matches the active GPU (which could have changed

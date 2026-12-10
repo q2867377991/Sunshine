@@ -13,6 +13,7 @@
 #include <optional>
 #include <regex>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 // lib includes
@@ -25,8 +26,10 @@
 
 // local includes
 #include "audio.h"
+#include "config.h"
 #include "platform/common.h"
 #include "rtsp.h"
+#include "virtual_display.h"
 
 // platform-specific includes
 #ifdef _WIN32
@@ -949,6 +952,34 @@ namespace display_device {
     return mapped_name;
   }
 
+  std::string effective_output_name() {
+    if (virtual_display::enabled()) {
+      if (const auto device_id {virtual_display::find_device_id(config::video.virtual_display_device)}) {
+        return *device_id;
+      }
+    }
+
+    return config::video.output_name;
+  }
+
+  bool wait_for_virtual_display(const std::chrono::milliseconds timeout) {
+    if (!config::video.virtual_display) {
+      return true;
+    }
+
+    const auto deadline {std::chrono::steady_clock::now() + timeout};
+    do {
+      if (!map_output_name(effective_output_name()).empty()) {
+        return true;
+      }
+
+      std::this_thread::sleep_for(std::chrono::milliseconds {50});
+    } while (std::chrono::steady_clock::now() < deadline);
+
+    BOOST_LOG(error) << "Virtual display did not become active within " << timeout.count() << " ms.";
+    return false;
+  }
+
   void configure_display(const config::video_t &video_config, const rtsp_stream::launch_session_t &session) {
     const auto result {parse_configuration(video_config, session)};
     if (const auto *parsed_config {std::get_if<SingleDisplayConfiguration>(&result)}; parsed_config) {
@@ -1031,6 +1062,47 @@ namespace display_device {
   }
 
   std::variant<failed_to_parse_tag_t, configuration_disabled_tag_t, SingleDisplayConfiguration> parse_configuration(const config::video_t &video_config, const rtsp_stream::launch_session_t &session) {
+    if (video_config.virtual_display) {
+      const auto device_id {virtual_display::find_device_id(video_config.virtual_display_device)};
+      if (!device_id) {
+        BOOST_LOG(error) << "Virtual display streaming is enabled, but no Virtual Display Driver monitor was found. "
+                            "Install the Virtual Display Driver, set at least one virtual display, or set virtual_display_device to a valid display device id.";
+        return failed_to_parse_tag_t {};
+      }
+
+      BOOST_LOG(info) << "Using virtual display device: " << *device_id;
+
+      SingleDisplayConfiguration config;
+      config.m_device_id = *device_id;
+      config.m_device_prep = SingleDisplayConfiguration::DevicePreparation::EnsureActive;
+
+      if (session.width > 0 && session.height > 0) {
+        config.m_resolution = Resolution {
+          static_cast<unsigned int>(session.width),
+          static_cast<unsigned int>(session.height)
+        };
+      } else {
+        BOOST_LOG(warning) << "Client did not provide a valid resolution for the virtual display. Keeping the current display mode.";
+      }
+
+      if (session.fps > 0) {
+        config.m_refresh_rate = Rational {static_cast<unsigned int>(session.fps), 1};
+      } else {
+        BOOST_LOG(warning) << "Client did not provide a valid refresh rate for the virtual display. Keeping the current display mode.";
+      }
+
+#ifndef __APPLE__
+      config.m_hdr_state = parse_hdr_option(video_config, session);
+#endif
+
+      if (!remap_display_mode_if_needed(video_config, session, config)) {
+        // Error already logged
+        return failed_to_parse_tag_t {};
+      }
+
+      return config;
+    }
+
     const auto device_prep {parse_device_prep_option(video_config)};
     if (!device_prep) {
       return configuration_disabled_tag_t {};

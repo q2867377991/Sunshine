@@ -233,6 +233,9 @@ namespace config {
 
     int max_bitrate;  ///< Maximum bitrate ceiling in kbps for bitrate requested from the client.
     double minimum_fps_target;  ///< Lowest framerate that will be used when streaming. Range 0-1000, 0 = half of client's requested framerate.
+
+    bool virtual_display;  ///< Stream a virtual display instead of the configured physical output.
+    std::string virtual_display_device;  ///< Optional virtual display device ID; empty auto-detects the driver.
   };
 
   /**

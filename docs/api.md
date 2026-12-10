@@ -97,5 +97,11 @@ curl -u user:pass -H "X-CSRF-Token: your_token_here" \
 ## POST /api/restart
 @copydoc confighttp::restart()
 
+## GET /api/virtual-display/status
+@copydoc confighttp::getVirtualDisplayStatus()
+
+## POST /api/virtual-display/install
+@copydoc confighttp::installVirtualDisplay()
+
 ## GET /api/virtual-input/status
 @copydoc confighttp::getVirtualInputStatus()
