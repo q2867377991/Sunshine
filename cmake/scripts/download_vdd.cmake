@@ -45,8 +45,18 @@ set(NEFCON_ARCHIVE "${VDD_DOWNLOAD_DIR}/nefcon_v${NEFCON_VERSION}.zip")
 set(VDD_EXTRACT "${VDD_DOWNLOAD_DIR}/vdd")
 set(NEFCON_EXTRACT "${VDD_DOWNLOAD_DIR}/nefcon")
 
-download_and_extract("Virtual Display Driver ${VDD_VERSION}" "${VDD_URL}" "${VDD_SHA256}" "${VDD_ARCHIVE}" "${VDD_EXTRACT}")
-download_and_extract("nefcon ${NEFCON_VERSION}" "${NEFCON_URL}" "${NEFCON_SHA256}" "${NEFCON_ARCHIVE}" "${NEFCON_EXTRACT}")
+download_and_extract(
+        "Virtual Display Driver ${VDD_VERSION}"
+        "${VDD_URL}"
+        "${VDD_SHA256}"
+        "${VDD_ARCHIVE}"
+        "${VDD_EXTRACT}")
+download_and_extract(
+        "nefcon ${NEFCON_VERSION}"
+        "${NEFCON_URL}"
+        "${NEFCON_SHA256}"
+        "${NEFCON_ARCHIVE}"
+        "${NEFCON_EXTRACT}")
 
 file(COPY
         "${VDD_EXTRACT}/MttVDD.inf"
