@@ -2086,6 +2086,8 @@ namespace confighttp {
     output_tree["bundled"] = virtual_display::bundle_available();
     output_tree["driver_installed"] = virtual_display::driver_installed();
     output_tree["available"] = device_id.has_value();
+    output_tree["device_present"] = device_id.has_value();
+    output_tree["elevated"] = virtual_display::is_elevated();
     output_tree["device_id"] = device_id.value_or("");
     output_tree["settings_file"] = virtual_display::settings_path().string();
     output_tree["resolutions"] = output_resolutions;

@@ -90,6 +90,17 @@ onUnmounted(stopPolling)
         />
 
         <div v-if="enabled" class="mt-2 ps-4">
+          <label for="virtual_display_target" class="form-label">
+            {{ $t('config.virtual_display_target') }}
+          </label>
+          <select class="form-select" id="virtual_display_target" v-model="config.virtual_display_target">
+            <option value="virtual">{{ $t('config.virtual_display_target_virtual') }}</option>
+            <option value="physical">{{ $t('config.virtual_display_target_physical') }}</option>
+          </select>
+          <div class="form-text">{{ $t('config.virtual_display_target_desc') }}</div>
+        </div>
+
+        <div v-if="enabled" class="mt-2 ps-4">
           <label for="virtual_display_device" class="form-label">
             {{ $t('config.virtual_display_device') }}
           </label>
@@ -122,8 +133,11 @@ onUnmounted(stopPolling)
           <div class="form-text">{{ status.install_message }}</div>
         </div>
 
-        <div v-else-if="status.driver_installed && status.available" class="alert alert-success">
+        <div v-else-if="status.driver_installed" class="alert alert-success">
           <div>{{ $t('config.virtual_display_installed') }}</div>
+          <div v-if="!status.available" class="form-text">
+            {{ status.elevated ? $t('config.virtual_display_idle_disabled') : $t('config.virtual_display_installed_no_display') }}
+          </div>
           <div v-if="status.resolutions && status.resolutions.length" class="form-text">
             {{ $t('config.virtual_display_configured_resolutions') }}: {{ status.resolutions.join(', ') }}
           </div>
@@ -140,19 +154,6 @@ onUnmounted(stopPolling)
             {{ busy ? $t('config.virtual_display_installing') : $t('config.virtual_display_apply_modes') }}
           </button>
           <div class="form-text">{{ $t('config.virtual_display_apply_modes_desc') }}</div>
-        </div>
-
-        <div v-else-if="status.driver_installed" class="alert alert-warning">
-          <div>{{ $t('config.virtual_display_installed_no_display') }}</div>
-          <button
-            v-if="status.bundled"
-            type="button"
-            class="btn btn-secondary btn-sm mt-2"
-            :disabled="busy"
-            @click="installDriver"
-          >
-            {{ busy ? $t('config.virtual_display_installing') : $t('config.virtual_display_show_display') }}
-          </button>
         </div>
 
         <div v-else class="alert alert-secondary">

@@ -953,7 +953,7 @@ namespace display_device {
   }
 
   std::string effective_output_name() {
-    if (virtual_display::enabled()) {
+    if (virtual_display::uses_virtual_screen()) {
       if (const auto device_id {virtual_display::find_device_id(config::video.virtual_display_device)}) {
         return *device_id;
       }
@@ -963,7 +963,7 @@ namespace display_device {
   }
 
   bool wait_for_virtual_display(const std::chrono::milliseconds timeout) {
-    if (!config::video.virtual_display) {
+    if (!virtual_display::uses_virtual_screen()) {
       return true;
     }
 
@@ -1062,7 +1062,7 @@ namespace display_device {
   }
 
   std::variant<failed_to_parse_tag_t, configuration_disabled_tag_t, SingleDisplayConfiguration> parse_configuration(const config::video_t &video_config, const rtsp_stream::launch_session_t &session) {
-    if (video_config.virtual_display) {
+    if (video_config.virtual_display && video_config.virtual_display_target != config::video_t::virtual_display_target_e::physical_screen) {
       const auto device_id {virtual_display::find_device_id(video_config.virtual_display_device)};
       if (!device_id) {
         BOOST_LOG(error) << "Virtual display streaming is enabled, but no Virtual Display Driver monitor was found. "

@@ -20,6 +20,8 @@
 #include <MinHook.h>
 
 // local includes
+#include "virtual_display.h"
+
 #include "utf_utils.h"
 
 // Including Boost.Process before Windows.h prevents the definition of NTSTATUS, so we must define it ourselves.
@@ -499,7 +501,7 @@ namespace platf::dxgi {
     }
 
     // The virtual display can be rendered by a different GPU than the configured physical adapter.
-    const auto configured_adapter_name {config::video.virtual_display ? std::string {} : config::video.adapter_name};
+    const auto configured_adapter_name {virtual_display::uses_virtual_screen() ? std::string {} : config::video.adapter_name};
     auto adapter_name = utf_utils::from_utf8(configured_adapter_name);
     auto output_name = utf_utils::from_utf8(display_name);
 

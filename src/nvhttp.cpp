@@ -14,6 +14,7 @@
 #include <fstream>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 
 // lib includes
@@ -56,10 +57,14 @@ namespace nvhttp {
 
   /**
    * @brief Check that a configured virtual display can be used for a new session.
+   *
+   * The virtual display device is disabled while idle, so this also enables it
+   * and waits for the monitor to be enumerated again.
+   *
    * @return True when virtual display streaming is disabled or a virtual display is available.
    */
   bool virtual_display_ready() {
-    if (!config::video.virtual_display) {
+    if (!virtual_display::uses_virtual_screen()) {
       return true;
     }
 
@@ -67,8 +72,20 @@ namespace nvhttp {
       return true;
     }
 
+    if (virtual_display::ensure_device_enabled()) {
+      const auto deadline {std::chrono::steady_clock::now() + 15s};
+      while (std::chrono::steady_clock::now() < deadline) {
+        if (virtual_display::find_device_id(config::video.virtual_display_device)) {
+          return true;
+        }
+
+        std::this_thread::sleep_for(250ms);
+      }
+    }
+
     BOOST_LOG(error) << "Virtual display streaming is enabled, but no Virtual Display Driver monitor was found. "
-                        "Install the Virtual Display Driver, set at least one virtual display, or set virtual_display_device to a valid display device id.";
+                        "Install the Virtual Display Driver, run Sunshine as administrator so the device can be enabled, "
+                        "or set virtual_display_device to a valid display device id.";
     return false;
   }
 
@@ -1462,7 +1479,7 @@ namespace nvhttp {
       // change the active displays.
       display_device::configure_display(config::video, *launch_session);
 
-      if (!display_device::wait_for_virtual_display(2s)) {
+      if (!display_device::wait_for_virtual_display(10s)) {
         tree.put("root.<xmlattr>.status_code", 503);
         tree.put("root.<xmlattr>.status_message", "Virtual display did not become active");
         tree.put("root.gamesession", 0);
@@ -1590,7 +1607,7 @@ namespace nvhttp {
       // change the active displays.
       display_device::configure_display(config::video, *launch_session);
 
-      if (!display_device::wait_for_virtual_display(2s)) {
+      if (!display_device::wait_for_virtual_display(10s)) {
         display_device::revert_configuration();
         tree.put("root.resume", 0);
         tree.put("root.<xmlattr>.status_code", 503);

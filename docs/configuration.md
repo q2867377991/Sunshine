@@ -1582,6 +1582,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
             Stream a virtual monitor instead of a physical display. The virtual monitor is activated as an extended display, configured to the resolution and refresh rate requested by the client, and captured for the session. The physical display remains the primary display. This can be used to extend the desktop to Moonlight as a second screen. If the virtual display is already active, make sure it is set to Extend rather than Duplicate in Windows display settings.<br>
             Requires an installed and enabled <a href="https://github.com/VirtualDrivers/Virtual-Display-Driver">Virtual Display Driver</a> (VDD) monitor. When no virtual display is found, the stream is rejected with a clear error instead of silently capturing the primary display. Builds that bundle the driver offer an <strong>Install virtual display driver</strong> button in the Web UI.<br>
             The VDD mode list must contain the resolution and refresh rate requested by the client. The bundled installer adds 3200x1440 to `C:\VirtualDisplayDriver\vdd_settings.xml` and keeps any existing entries; the stock configuration already provides 1920x1080, 2560x1440 and 3840x2160. Re-running the installer from the Web UI applies the bundled mode list again. Keep the mode list small: the driver creates one mode per resolution and refresh rate, and Windows refuses to create the virtual monitor when the list is too large (128 modes fail, 28 modes are verified to work). If the requested mode is missing, the log reports it and Windows keeps the previous mode; add the resolution to the VDD settings and restart the virtual display.<br>
+            The Virtual Display Driver device is disabled while idle so it does not occupy resources and disappears from Windows display settings. Disabling and re-enabling a device requires administrator privileges, so run Sunshine elevated for automatic teardown and activation. When Sunshine is not elevated, the device stays enabled and the feature is skipped with a log message.<br>
             `adapter_name` is ignored while this is enabled so that the virtual display can be found on any render GPU. The display preparation option is forced to activate the virtual display, and resolution and refresh rate follow the client automatically. HDR still follows `dd_hdr_option`.<br>
             @note{Applies to Windows only.}
         </td>
@@ -1606,6 +1607,41 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>enabled</td>
         <td>Activate and capture a Virtual Display Driver monitor as a second screen.</td>
+    </tr>
+</table>
+
+### virtual_display_target
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Selects the display used by the next stream. Moonlight does not tell Sunshine which display to use, so the selection is made here before connecting.<br>
+            `virtual` captures the Virtual Display Driver monitor and applies the resolution and refresh rate requested by the client.<br>
+            `physical` captures the display selected by `output_name` or the default display and lets the display device settings decide the mode. With the default configuration the current mode is kept and the mode requested by the client is ignored.<br>
+            @note{Applies to Windows only.}
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            virtual
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            virtual_display_target = physical
+            @endcode</td>
+    </tr>
+    <tr>
+        <td rowspan="2">Choices</td>
+        <td>virtual</td>
+        <td>Capture the virtual display and follow the client's resolution and refresh rate.</td>
+    </tr>
+    <tr>
+        <td>physical</td>
+        <td>Capture the physical display in its current mode.</td>
     </tr>
 </table>
 

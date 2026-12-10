@@ -38,6 +38,7 @@
 // local includes
 #include "config.h"
 #include "display_device.h"
+#include "logging.h"
 #include "platform/common.h"
 
 namespace virtual_display {
@@ -224,11 +225,138 @@ namespace virtual_display {
 
       return false;
     }
+
+    /**
+     * @brief Enable or disable the Virtual Display Driver device.
+     *
+     * Requires administrator privileges. The device is enumerated without the
+     * present-only flag so that a disabled device can be found and re-enabled.
+     *
+     * @param enable True to enable the device, false to disable it.
+     * @return True when the device state was changed.
+     */
+    bool set_vdd_device_enabled(const bool enable) {
+      const auto devices {SetupDiGetClassDevsW(&display_class_guid, nullptr, nullptr, 0)};
+      if (devices == INVALID_HANDLE_VALUE) {
+        return false;
+      }
+
+      bool found {false};
+      bool success {false};
+      SP_DEVINFO_DATA info {sizeof(SP_DEVINFO_DATA)};
+      for (DWORD index = 0; SetupDiEnumDeviceInfo(devices, index, &info); ++index) {
+        if (!has_vdd_hardware_id(devices, info)) {
+          continue;
+        }
+
+        found = true;
+        SP_PROPCHANGE_PARAMS params {};
+        params.ClassInstallHeader.cbSize = sizeof(SP_CLASSINSTALL_HEADER);
+        params.ClassInstallHeader.InstallFunction = DIF_PROPERTYCHANGE;
+        params.StateChange = enable ? DICS_ENABLE : DICS_DISABLE;
+        params.Scope = DICS_FLAG_GLOBAL;
+        params.HwProfile = 0;
+
+        success = SetupDiSetClassInstallParamsW(devices, &info, &params.ClassInstallHeader, sizeof(params)) &&
+                  SetupDiCallClassInstaller(DIF_PROPERTYCHANGE, devices, &info);
+        break;
+      }
+
+      SetupDiDestroyDeviceInfoList(devices);
+
+      // Nothing to disable is fine, but a missing device cannot be enabled.
+      return found ? success : !enable;
+    }
 #endif
   }  // namespace
 
   bool enabled() {
     return config::video.virtual_display;
+  }
+
+  bool uses_virtual_screen() {
+    return enabled() && config::video.virtual_display_target != config::video_t::virtual_display_target_e::physical_screen;
+  }
+
+  bool is_elevated() {
+#ifdef _WIN32
+    HANDLE token {nullptr};
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+      return false;
+    }
+
+    TOKEN_ELEVATION elevation {};
+    DWORD size {0};
+    const auto queried {GetTokenInformation(token, TokenElevation, &elevation, sizeof(elevation), &size)};
+    CloseHandle(token);
+    return queried && elevation.TokenIsElevated != 0;
+#else
+    return false;
+#endif
+  }
+
+  bool ensure_device_enabled() {
+#ifdef _WIN32
+    {
+      const auto devices {display_device::enumerate_devices()};
+      const auto configured {config::video.virtual_display_device};
+      auto present {std::any_of(devices.begin(), devices.end(), [&configured](const display_device::EnumeratedDevice &device) {
+        if (!configured.empty()) {
+          return device.m_device_id == configured;
+        }
+        return device.m_edid && device.m_edid->m_product_code == "1337";
+      })};
+
+      if (!present) {
+        // Fall back to name-based detection for other virtual display drivers.
+        present = std::any_of(devices.begin(), devices.end(), [](const display_device::EnumeratedDevice &device) {
+          return is_virtual_device(device);
+        });
+      }
+
+      if (present) {
+        return true;
+      }
+    }
+
+    if (!is_elevated()) {
+      BOOST_LOG(warning) << "The virtual display is disabled, but Sunshine is not running as administrator, so it cannot be enabled automatically.";
+      return false;
+    }
+
+    BOOST_LOG(info) << "Enabling the virtual display device...";
+    if (!set_vdd_device_enabled(true)) {
+      BOOST_LOG(error) << "Failed to enable the Virtual Display Driver device.";
+      return false;
+    }
+
+    return true;
+#else
+    return true;
+#endif
+  }
+
+  bool disable_device() {
+#ifdef _WIN32
+    if (!enabled()) {
+      return true;
+    }
+
+    if (!is_elevated()) {
+      BOOST_LOG(warning) << "Skipping virtual display teardown because Sunshine is not running as administrator.";
+      return false;
+    }
+
+    BOOST_LOG(info) << "Disabling the virtual display device so it disappears while idle...";
+    if (!set_vdd_device_enabled(false)) {
+      BOOST_LOG(error) << "Failed to disable the Virtual Display Driver device.";
+      return false;
+    }
+
+    return true;
+#else
+    return true;
+#endif
   }
 
   bool is_virtual_device(const display_device::EnumeratedDevice &device) {

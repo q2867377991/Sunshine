@@ -34,6 +34,7 @@
 #include "system_tray.h"
 #include "thread_safe.h"
 #include "utility.h"
+#include "virtual_display.h"
 
 constexpr int IDX_START_A = 0;  ///< Control-stream message index for the first stream-start packet.
 constexpr int IDX_START_B = 1;  ///< Control-stream message index for the second stream-start packet.
@@ -2331,6 +2332,12 @@ namespace stream {
 
         if (revert_display_config) {
           display_device::revert_configuration();
+        }
+
+        // The virtual display is only needed while streaming. Disable it when no
+        // application is left on it so it disappears from Windows while idle.
+        if (!proc::proc.running()) {
+          virtual_display::disable_device();
         }
 
         platf::streaming_will_stop();

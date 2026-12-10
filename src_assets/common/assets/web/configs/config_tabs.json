@@ -63,6 +63,7 @@
       "max_stream_resolution": "",
       "minimum_fps_target": 0,
       "virtual_display": "disabled",
+      "virtual_display_target": "virtual",
       "virtual_display_device": ""
     }
   },

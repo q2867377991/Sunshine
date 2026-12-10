@@ -33,8 +33,10 @@
 #include "logging.h"
 #include "platform/common.h"
 #include "process.h"
+#include "rtsp.h"
 #include "system_tray.h"
 #include "utility.h"
+#include "virtual_display.h"
 
 #ifdef _WIN32
   // from_utf8() string conversion function
@@ -414,6 +416,12 @@ namespace proc {
 #endif
 
       display_device::revert_configuration();
+
+      // The application can outlive the streaming session. Disable the virtual
+      // display when nothing is using it anymore so it stops occupying resources.
+      if (rtsp_stream::session_count() == 0) {
+        virtual_display::disable_device();
+      }
     }
 
     _app_id = -1;

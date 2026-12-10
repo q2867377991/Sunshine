@@ -234,7 +234,16 @@ namespace config {
     int max_bitrate;  ///< Maximum bitrate ceiling in kbps for bitrate requested from the client.
     double minimum_fps_target;  ///< Lowest framerate that will be used when streaming. Range 0-1000, 0 = half of client's requested framerate.
 
-    bool virtual_display;  ///< Stream a virtual display instead of the configured physical output.
+    /**
+     * @brief Selects which display the next stream captures.
+     */
+    enum class virtual_display_target_e {
+      virtual_screen,  ///< Capture the virtual display driver monitor.
+      physical_screen  ///< Capture the configured physical display without changing its mode.
+    };
+
+    bool virtual_display;  ///< Enable the virtual second screen feature and its idle teardown.
+    virtual_display_target_e virtual_display_target;  ///< Display captured by the next stream.
     std::string virtual_display_device;  ///< Optional virtual display device ID; empty auto-detects the driver.
   };
 

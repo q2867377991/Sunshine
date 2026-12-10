@@ -796,6 +796,7 @@ namespace config {
     0,  // max_bitrate
     0,  // minimum_fps_target (0 = framerate)
     false,  // virtual_display
+    video_t::virtual_display_target_e::virtual_screen,  // virtual_display_target
     {}  // virtual_display_device
   };
 
@@ -1800,6 +1801,15 @@ namespace config {
     double_between_f(vars, "minimum_fps_target", video.minimum_fps_target, {0.0, 1000.0});
 
     bool_f(vars, "virtual_display", video.virtual_display);
+    {
+      const auto target {vars.find("virtual_display_target")};
+      if (target != vars.end()) {
+        video.virtual_display_target = target->second == "physical"sv ?
+                                         video_t::virtual_display_target_e::physical_screen :
+                                         video_t::virtual_display_target_e::virtual_screen;
+        vars.erase(target);
+      }
+    }
     string_f(vars, "virtual_display_device", video.virtual_display_device);
 
     path_f(vars, "pkey", nvhttp.pkey);

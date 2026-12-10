@@ -127,6 +127,33 @@ describe('virtual display configuration', () => {
     wrapper.unmount()
   })
 
+  it('lets the user choose the display used by the next stream', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ bundled: true, driver_installed: false, available: false }),
+    })))
+
+    const config = structuredClone(configTabs.find(tab => tab.id === 'av').options)
+    config.virtual_display = 'enabled'
+    const wrapper = mount(VirtualDisplay, {
+      props: { platform: 'windows', config },
+      global: {
+        ...globalOptions,
+        stubs: { ...globalOptions.stubs, Checkbox: false },
+      },
+    })
+
+    await flushPromises()
+    const select = wrapper.get('#virtual_display_target')
+    expect(select.element.value).toBe('virtual')
+
+    await select.setValue('physical')
+    expect(config.virtual_display_target).toBe('physical')
+
+    vi.unstubAllGlobals()
+    wrapper.unmount()
+  })
+
   it('offers the bundled installer when the driver is missing', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({
       ok: true,

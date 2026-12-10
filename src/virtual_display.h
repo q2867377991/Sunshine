@@ -42,6 +42,43 @@ namespace virtual_display {
   [[nodiscard]] bool enabled();
 
   /**
+   * @brief Check whether the next stream should capture the virtual display.
+   *
+   * The feature must be enabled and the configured target must be the virtual screen.
+   * When the target is the physical screen, Sunshine behaves like a build without
+   * virtual display support and keeps the physical display's current mode.
+   *
+   * @return True when the virtual display is the capture target.
+   */
+  [[nodiscard]] bool uses_virtual_screen();
+
+  /**
+   * @brief Check whether Sunshine is running with administrator privileges.
+   * @return True when the current process is elevated.
+   */
+  [[nodiscard]] bool is_elevated();
+
+  /**
+   * @brief Enable the Virtual Display Driver device when it is disabled.
+   *
+   * The device is disabled between streams so it does not occupy resources or show
+   * up in Windows display settings. Enabling it requires administrator privileges.
+   *
+   * @return True when the device is enabled or was already enabled.
+   */
+  bool ensure_device_enabled();
+
+  /**
+   * @brief Disable the Virtual Display Driver device so it disappears from Windows.
+   *
+   * Requires administrator privileges. The call is ignored when the virtual display
+   * feature is disabled.
+   *
+   * @return True when the device was disabled or is already disabled.
+   */
+  bool disable_device();
+
+  /**
    * @brief Check whether an enumerated display belongs to a virtual display driver.
    *
    * Detection prefers the Virtual Display Driver EDID signature and falls back to

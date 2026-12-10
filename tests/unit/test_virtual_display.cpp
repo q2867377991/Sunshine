@@ -104,6 +104,59 @@ TEST(VirtualDisplayTest, EffectiveOutputNameFallsBackToConfiguredOutput) {
   config::video = previous_video_config;
 }
 
+TEST(VirtualDisplayTest, UsesVirtualScreenRespectsTarget) {
+  const auto previous_video_config = config::video;
+
+  config::video.virtual_display = true;
+  config::video.virtual_display_target = config::video_t::virtual_display_target_e::virtual_screen;
+  EXPECT_TRUE(virtual_display::uses_virtual_screen());
+
+  config::video.virtual_display_target = config::video_t::virtual_display_target_e::physical_screen;
+  EXPECT_FALSE(virtual_display::uses_virtual_screen());
+
+  config::video.virtual_display = false;
+  config::video.virtual_display_target = config::video_t::virtual_display_target_e::virtual_screen;
+  EXPECT_FALSE(virtual_display::uses_virtual_screen());
+
+  config::video = previous_video_config;
+}
+
+TEST(VirtualDisplayTest, EffectiveOutputNameUsesPhysicalTarget) {
+  const auto previous_video_config = config::video;
+  config::video.virtual_display = true;
+  config::video.virtual_display_target = config::video_t::virtual_display_target_e::physical_screen;
+  config::video.output_name = "{physical-device}";
+  config::video.virtual_display_device = "{virtual-device}";
+
+  EXPECT_EQ(display_device::effective_output_name(), "{physical-device}");
+
+  config::video = previous_video_config;
+}
+
+TEST(VirtualDisplayTest, PhysicalTargetKeepsPhysicalDisplayMode) {
+  config::video_t video_config {};
+  video_config.virtual_display = true;
+  video_config.virtual_display_target = config::video_t::virtual_display_target_e::physical_screen;
+  video_config.output_name = "{physical-device}";
+  video_config.dd.configuration_option = config::video_t::dd_t::config_option_e::verify_only;
+  video_config.dd.resolution_option = config::video_t::dd_t::resolution_option_e::disabled;
+  video_config.dd.refresh_rate_option = config::video_t::dd_t::refresh_rate_option_e::disabled;
+  video_config.dd.hdr_option = config::video_t::dd_t::hdr_option_e::disabled;
+
+  rtsp_stream::launch_session_t session {};
+  session.width = 3200;
+  session.height = 1440;
+  session.fps = 120;
+
+  const auto result = display_device::parse_configuration(video_config, session);
+  const auto *parsed = std::get_if<display_device::SingleDisplayConfiguration>(&result);
+  ASSERT_NE(parsed, nullptr);
+
+  EXPECT_EQ(parsed->m_device_id, "{physical-device}");
+  EXPECT_FALSE(parsed->m_resolution.has_value());
+  EXPECT_FALSE(parsed->m_refresh_rate.has_value());
+}
+
 TEST(VirtualDisplayTest, ParseConfigurationForcesVirtualDisplayMode) {
   config::video_t video_config {};
   video_config.virtual_display = true;
@@ -142,9 +195,10 @@ TEST(VirtualDisplayTest, ParsesVirtualDisplayConfiguration) {
   }
   config::stream.file_apps = temporary_apps.string();
 
-  config::apply_config_for_test("virtual_display = enabled\nvirtual_display_device = {configured-device}\n");
+  config::apply_config_for_test("virtual_display = enabled\nvirtual_display_target = physical\nvirtual_display_device = {configured-device}\n");
 
   EXPECT_TRUE(config::video.virtual_display);
+  EXPECT_EQ(config::video.virtual_display_target, config::video_t::virtual_display_target_e::physical_screen);
   EXPECT_EQ(config::video.virtual_display_device, "{configured-device}");
 
   config::video = previous_video_config;
