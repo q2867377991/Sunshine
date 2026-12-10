@@ -222,7 +222,7 @@ namespace platf::dxgi {
     release_frame();
   }
 
-  capture_e display_base_t::capture(const push_captured_image_cb_t &push_captured_image_cb, const pull_free_image_cb_t &pull_free_image_cb, const std::atomic<bool> *cursor) {
+  capture_e display_base_t::capture(const push_captured_image_cb_t &push_captured_image_cb, const pull_free_image_cb_t &pull_free_image_cb, bool *cursor) {
     auto adjust_client_frame_rate = [&]() -> DXGI_RATIONAL {
       // Use exactly the requested rate if the client sent an X100 value
       if (client_frame_rate_strict.Numerator > 0) {
@@ -498,7 +498,9 @@ namespace platf::dxgi {
       return -1;
     }
 
-    auto adapter_name = utf_utils::from_utf8(config::video.adapter_name);
+    // The virtual display can be rendered by a different GPU than the configured physical adapter.
+    const auto configured_adapter_name {config::video.virtual_display ? std::string {} : config::video.adapter_name};
+    auto adapter_name = utf_utils::from_utf8(configured_adapter_name);
     auto output_name = utf_utils::from_utf8(display_name);
 
     adapter_t::pointer adapter_p;

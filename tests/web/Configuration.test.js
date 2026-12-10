@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import configTabs from '../../src_assets/common/assets/web/configs/config_tabs.json'
 import DisplayDeviceOptions from '../../src_assets/common/assets/web/configs/tabs/audiovideo/DisplayDeviceOptions.vue'
+import VirtualDisplay from '../../src_assets/common/assets/web/configs/tabs/audiovideo/VirtualDisplay.vue'
 import Advanced from '../../src_assets/common/assets/web/configs/tabs/Advanced.vue'
 import General from '../../src_assets/common/assets/web/configs/tabs/General.vue'
 import Inputs from '../../src_assets/common/assets/web/configs/tabs/Inputs.vue'
@@ -96,6 +97,25 @@ describe('configuration accessibility', () => {
     for (const input of remappingWrapper.findAll('tbody input')) {
       expect(remappingWrapper.get(`label[for="${input.attributes('id')}"]`).classes()).toContain('visually-hidden')
     }
+  })
+})
+
+describe('virtual display configuration', () => {
+  it('only shows the device id field when the virtual display is enabled', async () => {
+    const config = structuredClone(configTabs.find(tab => tab.id === 'av').options)
+    const wrapper = mount(VirtualDisplay, {
+      props: { platform: 'windows', config },
+      global: {
+        ...globalOptions,
+        stubs: { ...globalOptions.stubs, Checkbox: false },
+      },
+    })
+
+    expect(wrapper.find('#virtual_display_device').exists()).toBe(false)
+
+    await wrapper.get('#virtual_display').setValue(true)
+    expect(config.virtual_display).toBe('enabled')
+    expect(wrapper.find('#virtual_display_device').exists()).toBe(true)
   })
 })
 
