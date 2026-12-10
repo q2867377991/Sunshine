@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Checkbox from '../../../Checkbox.vue'
 import PlatformLayout from '../../../PlatformLayout.vue'
 import { apiFetch } from '../../../fetch_utils'
@@ -10,6 +10,7 @@ const props = defineProps({
 })
 
 const config = ref(props.config)
+const enabled = computed(() => config.value.virtual_display === 'enabled' || config.value.virtual_display === true || config.value.virtual_display === 1)
 const status = ref(null)
 const busy = ref(false)
 const message = ref('')
@@ -85,7 +86,7 @@ onUnmounted(stopPolling)
           default="false"
         />
 
-        <div v-if="config.virtual_display" class="mt-2 ps-4">
+        <div v-if="enabled" class="mt-2 ps-4">
           <label for="virtual_display_device" class="form-label">
             {{ $t('config.virtual_display_device') }}
           </label>
@@ -100,7 +101,7 @@ onUnmounted(stopPolling)
         </div>
       </div>
 
-      <div v-if="config.virtual_display">
+      <div v-if="enabled">
         <div v-if="status === null" class="form-text">{{ $t('config.virtual_display_checking') }}</div>
 
         <div v-else-if="status.install_running" class="alert alert-info">
