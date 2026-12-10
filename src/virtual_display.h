@@ -86,7 +86,7 @@ namespace virtual_display {
    * @param modes Receives every mode found in the document. Cleared first.
    * @return True when at least one usable mode was found.
    */
-  [[nodiscard]] bool parse_settings(std::string_view xml, std::vector<display_mode_t> &modes);
+  bool parse_settings(std::string_view xml, std::vector<display_mode_t> &modes);
 
   /**
    * @brief Check whether a settings file advertises a specific display mode.
